@@ -4,7 +4,8 @@ import { authFetch, AUTH_BASE } from '../../lib/adminAuth';
 // Access-request review. Registration on auth.publicwerx.org is invite-only:
 // an unapproved stranger can only write one row to a queue, and no email is
 // sent to anyone until an operator approves here. Approving mints a single-use
-// invite and sends exactly one message; declining sends nothing, ever.
+// invite and sends exactly one message; declining sends nothing, ever. The
+// form at the top invites someone directly, with no request needed.
 const ADMIN = `${AUTH_BASE}/admin`;
 
 function fmtRelative(ts) {
@@ -18,9 +19,102 @@ function fmtRelative(ts) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+// Operator-initiated invite (2026.10.09): onboard someone you already know
+// without waiting for them to request access. Same single-use, 7-day link an
+// approval sends; re-inviting an address retires its previous link.
+function InviteForm({ onSent }) {
+  const [email, setEmail] = useState('');
+  const [app, setApp] = useState('');
+  const [apps, setApps] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  useEffect(() => {
+    authFetch(`${ADMIN}/apps`)
+      .then((r) => (r.ok ? r.json() : { apps: [] }))
+      .then((d) => {
+        const list = d.apps || [];
+        setApps(list);
+        if (list.some((a) => a.id === 'gamefilm')) setApp('gamefilm');
+      })
+      .catch(() => {});
+  }, []);
+
+  async function send(e) {
+    e.preventDefault();
+    const addr = email.trim();
+    if (!addr) return;
+    const appName = (apps.find((a) => a.id === app) || {}).name || 'PublicWerx';
+    if (!confirm(`Invite ${addr} to ${appName}?\n\nThis emails them a single-use link to create an account.`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await authFetch(`${ADMIN}/invites`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: addr, app: app || null }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ ok: false, text: body.error || `HTTP ${res.status}` });
+        return;
+      }
+      setMsg({ ok: true, text: `Invite sent to ${addr}.` });
+      setEmail('');
+      onSent();
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="mb-5 bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+      <div className="text-xs font-medium text-zinc-300 mb-2">Invite someone</div>
+      <div className="flex gap-2 flex-wrap">
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@example.com"
+          className="flex-1 min-w-[200px] px-3 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-sm text-white"
+        />
+        <select
+          value={app}
+          onChange={(e) => setApp(e.target.value)}
+          className="px-3 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-sm text-white"
+        >
+          <option value="">PublicWerx (no app)</option>
+          {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <button
+          type="submit"
+          disabled={busy}
+          className="px-3 py-1.5 bg-emerald-800 border border-emerald-700 rounded-lg text-xs hover:bg-emerald-700 transition disabled:opacity-50"
+        >
+          {busy ? 'Sending...' : 'Send invite'}
+        </button>
+      </div>
+      {msg && (
+        <div className={`mt-2 text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</div>
+      )}
+    </form>
+  );
+}
+
+const INVITE_STATUS_STYLE = {
+  pending: 'text-amber-300',
+  accepted: 'text-emerald-300',
+  expired: 'text-zinc-500',
+  replaced: 'text-zinc-500',
+};
+
 export default function RequestsTab() {
   const [status, setStatus] = useState('pending');
   const [requests, setRequests] = useState([]);
+  const [invites, setInvites] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -34,13 +128,19 @@ export default function RequestsTab() {
     setLoading(true);
     if (!keepMessages) setError(null);
     try {
+      if (status === 'invites') {
+        const res = await authFetch(`${ADMIN}/invites`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setInvites((await res.json()).invites || []);
+        return;
+      }
       const res = await authFetch(`${ADMIN}/access-requests?status=${encodeURIComponent(status)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setRequests(data.requests || []);
       setPendingCount(data.pending || 0);
     } catch (e) {
-      setError(`Could not load requests: ${e.message}`);
+      setError(`Could not load ${status === 'invites' ? 'invites' : 'requests'}: ${e.message}`);
     } finally {
       setLoading(false);
     }
@@ -82,8 +182,10 @@ export default function RequestsTab() {
 
   return (
     <div>
+      <InviteForm onSent={() => { if (status === 'invites') load(); }} />
+
       <div className="flex gap-2 mb-4 items-center flex-wrap">
-        {['pending', 'approved', 'ignored'].map((s) => (
+        {['pending', 'approved', 'ignored', 'invites'].map((s) => (
           <button
             key={s}
             onClick={() => setStatus(s)}
@@ -109,7 +211,29 @@ export default function RequestsTab() {
 
       {loading && <div className="text-center py-12 text-zinc-500 text-sm">Loading...</div>}
 
-      {!loading && requests.length === 0 && (
+      {status === 'invites' && !loading && (
+        invites.length === 0
+          ? <div className="text-center py-12 text-zinc-500 text-sm">No invites yet.</div>
+          : (
+            <div className="space-y-2">
+              {invites.map((i, idx) => (
+                <div key={`${i.email}-${i.createdAt}-${idx}`} className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 flex justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <div className="text-sm text-white break-all">{i.email}</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5">
+                      {i.app || 'default'} · {i.viaRequest ? 'approved request' : `invited by ${i.invitedBy || '—'}`} · sent {fmtRelative(i.createdAt)}
+                    </div>
+                  </div>
+                  <div className={`text-xs font-medium ${INVITE_STATUS_STYLE[i.status] || 'text-zinc-400'}`}>
+                    {i.status}{i.status === 'accepted' ? ` ${fmtRelative(i.usedAt)}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+      )}
+
+      {status !== 'invites' && !loading && requests.length === 0 && (
         <div className="text-center py-12 text-zinc-500 text-sm">
           {status === 'pending'
             ? 'Nothing waiting. New requests are emailed to you as they arrive.'
@@ -118,7 +242,7 @@ export default function RequestsTab() {
       )}
 
       <div className="space-y-3">
-        {requests.map((r) => (
+        {status !== 'invites' && requests.map((r) => (
           <div key={r.id} className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
             <div className="flex justify-between gap-3 items-start flex-wrap">
               <div className="min-w-0">
