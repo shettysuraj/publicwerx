@@ -24,7 +24,8 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
-      connectSrc: ["'self'", "https://auth.publicwerx.org"],
+      // gamefilm.org: the invite form parks a developer pre-approval there (2026.10.09).
+      connectSrc: ["'self'", "https://auth.publicwerx.org", "https://gamefilm.org"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'none'"],

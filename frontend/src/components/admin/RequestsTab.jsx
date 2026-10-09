@@ -7,6 +7,9 @@ import { authFetch, AUTH_BASE } from '../../lib/adminAuth';
 // invite and sends exactly one message; declining sends nothing, ever. The
 // form at the top invites someone directly, with no request needed.
 const ADMIN = `${AUTH_BASE}/admin`;
+// GameFilm owns its own capability grants (studio + MCP); auth only grants entry. The invite form
+// parks a developer pre-approval there, claimed when the invitee first opens the studio.
+const GAMEFILM_PREAPPROVALS = 'https://gamefilm.org/api/admin/developer-preapprovals';
 
 function fmtRelative(ts) {
   if (!ts) return 'never';
@@ -25,6 +28,7 @@ function fmtRelative(ts) {
 function InviteForm({ onSent }) {
   const [email, setEmail] = useState('');
   const [app, setApp] = useState('');
+  const [grantDev, setGrantDev] = useState(false);
   const [apps, setApps] = useState([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -45,10 +49,24 @@ function InviteForm({ onSent }) {
     const addr = email.trim();
     if (!addr) return;
     const appName = (apps.find((a) => a.id === app) || {}).name || 'PublicWerx';
-    if (!confirm(`Invite ${addr} to ${appName}?\n\nThis emails them a single-use link to create an account.`)) return;
+    const dev = grantDev && app === 'gamefilm';
+    if (!confirm(`Invite ${addr} to ${appName}?\n\nThis emails them a single-use link to create an account.${dev ? '\n\nThey will also get developer (studio + MCP) access on first sign-in.' : ''}`)) return;
     setBusy(true);
     setMsg(null);
     try {
+      // Grant first: if it fails, nothing has been emailed and the operator can simply retry.
+      if (dev) {
+        const g = await authFetch(GAMEFILM_PREAPPROVALS, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: addr }),
+        });
+        if (!g.ok) {
+          const gb = await g.json().catch(() => ({}));
+          setMsg({ ok: false, text: `Developer pre-approval failed (${gb.error || `HTTP ${g.status}`}) — no invite sent.` });
+          return;
+        }
+      }
       const res = await authFetch(`${ADMIN}/invites`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,7 +77,7 @@ function InviteForm({ onSent }) {
         setMsg({ ok: false, text: body.error || `HTTP ${res.status}` });
         return;
       }
-      setMsg({ ok: true, text: `Invite sent to ${addr}.` });
+      setMsg({ ok: true, text: `Invite sent to ${addr}.${dev ? ' Developer + MCP access will apply on first sign-in.' : ''}` });
       setEmail('');
       onSent();
     } catch (err) {
@@ -89,6 +107,12 @@ function InviteForm({ onSent }) {
           <option value="">PublicWerx (no app)</option>
           {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+        {app === 'gamefilm' && (
+          <label className="flex items-center gap-1.5 text-xs text-zinc-300 select-none">
+            <input type="checkbox" checked={grantDev} onChange={(e) => setGrantDev(e.target.checked)} />
+            Developer + MCP access
+          </label>
+        )}
         <button
           type="submit"
           disabled={busy}
@@ -115,6 +139,7 @@ export default function RequestsTab() {
   const [status, setStatus] = useState('pending');
   const [requests, setRequests] = useState([]);
   const [invites, setInvites] = useState([]);
+  const [devPending, setDevPending] = useState(new Set());
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -132,6 +157,11 @@ export default function RequestsTab() {
         const res = await authFetch(`${ADMIN}/invites`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setInvites((await res.json()).invites || []);
+        // Unclaimed GameFilm developer grants, so a parked grant is visible rather than silent.
+        authFetch(GAMEFILM_PREAPPROVALS)
+          .then((r) => (r.ok ? r.json() : { preapprovals: [] }))
+          .then((d) => setDevPending(new Set((d.preapprovals || []).map((p) => p.email.toLowerCase()))))
+          .catch(() => {});
         return;
       }
       const res = await authFetch(`${ADMIN}/access-requests?status=${encodeURIComponent(status)}`);
@@ -222,6 +252,7 @@ export default function RequestsTab() {
                     <div className="text-sm text-white break-all">{i.email}</div>
                     <div className="text-[11px] text-zinc-500 mt-0.5">
                       {i.app || 'default'} · {i.viaRequest ? 'approved request' : `invited by ${i.invitedBy || '—'}`} · sent {fmtRelative(i.createdAt)}
+                      {devPending.has(i.email.toLowerCase()) && ' · dev + MCP on first studio visit'}
                     </div>
                   </div>
                   <div className={`text-xs font-medium ${INVITE_STATUS_STYLE[i.status] || 'text-zinc-400'}`}>
