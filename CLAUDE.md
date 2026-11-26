@@ -121,3 +121,7 @@ database". Those are not the same privilege.
 Adopting it means a per-box `SYSTEM_WRITE_KEY` plus this panel sending
 `x-system-write-key` alongside the existing `x-system-key` on those three calls.
 Until then the split exists in the library and is enforced nowhere.
+
+## Token audience (2026.11.26)
+
+Admin JWTs are checked with `assertAudience(payload, 'publicwerx-admin')` (publicwerx-core 1.12.0): a token auth minted for another fleet app is rejected. Tokens with no `aud` (refresh chains from before 2026.11.26) still pass; pass `{ require: true }` from 2026.12.27. Core 1.12 also writes backups 0600 and needs the write key to delete one (the panel already sends it).

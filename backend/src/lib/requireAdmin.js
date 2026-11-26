@@ -59,6 +59,8 @@ async function requireAdmin(req, res, next) {
       algorithms: ['RS256'],
       issuer: AUTH_SERVICE_ISSUER,
     });
+    // Reject tokens auth minted for another fleet app (publicwerx-core 1.12).
+    require('publicwerx-core').assertAudience(payload, 'publicwerx-admin');
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
