@@ -112,6 +112,8 @@ app.get('/admin*', (req, res) => {
 });
 
 // Landing page
+// /books — public ledger (static; books.json is hand-edited and committed).
+app.get('/books', (req, res) => res.sendFile(path.join(__dirname, '../public/landing/books.html')));
 app.use(express.static(path.join(__dirname, '../public/landing')));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/landing/index.html'));

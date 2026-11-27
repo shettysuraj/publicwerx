@@ -85,7 +85,8 @@ repo/
 9. `/health` — health check
 10. `/api/*` — 404 catch-all
 11. `/admin*` — SPA fallback -> `public/admin/index.html`
-12. `/` and landing assets — `express.static('public/landing')`
+12. `/books` → `landing/books.html`
+13. `/` and landing assets — `express.static('public/landing')`
 
 ## Key Patterns
 
@@ -103,6 +104,19 @@ repo/
 - **Rate limiting.** Global 200/min, API 60/min, bug submit 3/15min, form config 10/min.
 - **Fleet health monitoring.** Pings 12 services every 3 minutes, stores results in `health_checks` table (7-day retention). Public status page at `/status` (static HTML+JS, no React). Admin Status tab shows same data plus errors, slugs, and manual re-check button. PeerLinq no longer does health checks — only SSL/headers/admin security scans remain there.
 - **Subscription management.** Auth service `subscriptions` table tracks annual subs ($36/yr per app or $60/yr all). Admin manages from Users tab — expand user → add/remove subs. Group A apps (aapta, samanu) enforce via JWT `sub_apps` claim directly — no local tier sync needed. Group B apps (gopbnj, wordhop, memewhatyasay, gamefilm) sync local tier via `POST /api/subscriptions/sync-tier` using system-key auth (gopbnj:3012 via localhost, others via public HTTPS). SUB_APPS in frontend: `['aapta', 'samanu', 'gopbnj', 'wordhop', 'memewhatyasay', 'gamefilm']`.
+
+## The books (`/books`, 2026.11.27)
+
+Public ledger + the fleet's one way to give. Replaces the per-app $5/$10
+subscription as the money model (nobody ever subscribed; there was no checkout).
+- `landing/books.html` + `books.js` (renders) + **`books.json` (hand-edited, committed)**.
+  Entry: `{ date: 'YYYY-MM-DD', type: 'in'|'out', amount, what, who? }`. Gifts show
+  as Anonymous unless the giver asked to be named. Expenses come from the AWS bill
+  (the laptop IAM user can't read Cost Explorer — enter from the console).
+- Give: Venmo @SurajShetty, and crypto via a vendored `landing/peerpay.js` (copy of
+  `~/cryptopaymentwidget/dist/peerpay.js`, served 'self' so CSP is unchanged) to the
+  maintainer wallet. Add a Stripe Payment Link card here once that account exists.
+- Giving unlocks nothing in any app (Tenet 4). Apps link here with one calm line.
 
 ## Environment Variables
 

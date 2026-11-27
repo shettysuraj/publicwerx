@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>PublicWerx — The Books</title>
+  <meta name="description" content="Every dollar in and every dollar out of PublicWerx, in public. No ads, no data selling — the apps are paid for by the people who use them.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="/theme.js"></script>
+  <script src="/books.js" defer></script>
+  <script src="/peerpay.js" defer></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="logo" href="/" style="text-decoration:none;color:inherit"><img src="/favicon.svg" alt="PublicWerx" width="32" height="32"> PublicWerx</a>
+      <div class="header-right">
+        <nav>
+          <a href="#give">Give</a>
+          <a href="#ledger">Ledger</a>
+          <a href="/">Constitution</a>
+        </nav>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle light and dark theme" aria-pressed="false">
+          <svg class="icon icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+          <svg class="icon icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>The books.</h1>
+      <p class="subtitle">PublicWerx apps have no ads, sell no data, and lock nothing that matters behind a paywall. They are paid for by the people who use them. This page shows every dollar that comes in and every dollar that goes out.</p>
+    </div>
+  </section>
+
+  <section id="give" class="payments">
+    <div class="container">
+      <h2>Give</h2>
+      <p class="section-intro">Giving is optional and gets you nothing extra in any app, just our thanks. Every gift is listed in the ledger below as <strong>Anonymous</strong> unless you tell us you'd like your name shown.</p>
+
+      <div class="payment-grid">
+        <div class="payment-item">
+          <h3>Venmo</h3>
+          <p>Send any amount to <strong>@SurajShetty</strong>. Add "show my name" in the note if you want it listed.</p>
+        </div>
+        <div class="payment-item">
+          <h3>Crypto</h3>
+          <p>USDC or USDT, wallet to wallet, on several networks. Fees are small and no payment company sits in between.</p>
+          <peer-pay recipient="0x170ddec929b8dfdfadbaba9bf994d9f3f7343cf1" amount="5" token="USDC,USDT" label="Give $5"></peer-pay>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ledger" class="constitution">
+    <div class="container">
+      <h2>Ledger</h2>
+      <p class="section-intro">Entered by hand from payment receipts and the hosting bill. Gifts are listed by date and amount; names only with permission.</p>
+      <div id="totals" class="payment-grid"></div>
+      <div id="ledger-rows" style="margin-top:24px"><p>Loading…</p></div>
+      <p id="updated" style="margin-top:16px;opacity:.7;font-size:14px"></p>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom">
+        <p>No trackers. No analytics. No ads. Raw data: <a href="/books.json">books.json</a>.</p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
